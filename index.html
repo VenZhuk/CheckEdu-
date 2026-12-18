@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StudyMonitor — Онлайн-платформа моніторингу предметів та робіт</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
+    .tab-active { border-bottom: 2px solid #4f46e5; color: #4f46e5; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+          <i data-lucide="activity" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold text-slate-900 leading-tight">StudyMonitor</h1>
+          <p class="text-xs text-slate-500 flex items-center gap-1.5">
+            <span id="liveDot" class="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span id="liveStatusText">Режим реального часу · Локальне збереження</span>
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <button id="openSyncBtn" class="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition">
+          <i data-lucide="refresh-cw" class="w-4 h-4 text-indigo-600"></i>
+          <span>Google Таблиця / CSV</span>
+        </button>
+        <button id="openAddBtn" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>Додати роботу</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+    <!-- Toast Container -->
+    <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2"></div>
+
+    <!-- KPI Cards -->
+    <section class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+      <button data-status-card="Здано" class="kpi-card text-left bg-white p-4 rounded-xl border border-slate-200 hover:border-emerald-400 transition shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-500 uppercase tracking-wider">Здано</span>
+          <span class="p-1.5 rounded-lg bg-emerald-50 text-emerald-600"><i data-lucide="check-circle-2" class="w-4 h-4"></i></span>
+        </div>
+        <div id="kpiSubmitted" class="mt-2 text-2xl font-bold text-emerald-600">0</div>
+      </button>
+
+      <button data-status-card="Треба здати" class="kpi-card text-left bg-white p-4 rounded-xl border border-slate-200 hover:border-amber-400 transition shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-500 uppercase tracking-wider">Треба здати</span>
+          <span class="p-1.5 rounded-lg bg-amber-50 text-amber-600"><i data-lucide="clock" class="w-4 h-4"></i></span>
+        </div>
+        <div id="kpiToSubmit" class="mt-2 text-2xl font-bold text-amber-600">0</div>
+      </button>
+
+      <button data-status-card="Заплановано" class="kpi-card text-left bg-white p-4 rounded-xl border border-slate-200 hover:border-blue-400 transition shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-500 uppercase tracking-wider">Заплановано</span>
+          <span class="p-1.5 rounded-lg bg-blue-50 text-blue-600"><i data-lucide="calendar" class="w-4 h-4"></i></span>
+        </div>
+        <div id="kpiPlanned" class="mt-2 text-2xl font-bold text-blue-600">0</div>
+      </button>
+
+      <button data-status-card="Відсутня" class="kpi-card text-left bg-white p-4 rounded-xl border border-slate-200 hover:border-rose-400 transition shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-500 uppercase tracking-wider">Відсутня</span>
+          <span class="p-1.5 rounded-lg bg-rose-50 text-rose-600"><i data-lucide="alert-circle" class="w-4 h-4"></i></span>
+        </div>
+        <div id="kpiMissing" class="mt-2 text-2xl font-bold text-rose-600">0</div>
+      </button>
+
+      <div class="col-span-2 lg:col-span-1 bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-500 uppercase tracking-wider">Прогрес</span>
+          <span id="kpiProgressPct" class="text-sm font-bold text-indigo-600">0%</span>
+        </div>
+        <div class="mt-3 w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
+          <div id="kpiProgressBar" class="bg-indigo-600 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+        <p id="kpiTotalLabel" class="mt-2 text-xs text-slate-500">Всього робіт: 0</p>
+      </div>
+    </section>
+
+    <!-- Analytics & Subjects Overview -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <!-- Chart -->
+      <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-semibold text-slate-800">Розподіл статусів</h2>
+          <div class="inline-flex rounded-lg bg-slate-100 p-0.5 text-xs">
+            <button id="chartModeDoughnut" class="px-2.5 py-1 rounded-md bg-white text-slate-800 font-medium shadow-sm">Загалом</button>
+            <button id="chartModeBar" class="px-2.5 py-1 rounded-md text-slate-600 font-medium">По предметах</button>
+          </div>
+        </div>
+        <div class="relative h-64 w-full">
+          <canvas id="statusChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Subject Progress -->
+      <div class="lg:col-span-2 bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-semibold text-slate-800">Стан по предметах</h2>
+          <button id="clearSubjectFilterBtn" class="text-xs text-indigo-600 hover:underline hidden">Скинути фільтр предмета</button>
+        </div>
+        <div id="subjectSummaryGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto max-h-64 pr-1"></div>
+      </div>
+    </section>
+
+    <!-- Controls & View Switcher -->
+    <section class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
+          <div class="relative flex-1 min-w-[180px] max-w-xs">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="searchInput" type="text" placeholder="Пошук предмета або роботи..." class="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <select id="subjectFilter" class="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="">Усі предмети</option>
+          </select>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <div class="inline-flex rounded-lg bg-slate-100 p-1 text-xs font-medium">
+            <button id="viewTableBtn" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-white text-slate-900 shadow-sm">
+              <i data-lucide="table-2" class="w-3.5 h-3.5"></i> Таблиця
+            </button>
+            <button id="viewKanbanBtn" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-900">
+              <i data-lucide="columns-3" class="w-3.5 h-3.5"></i> Канбан
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5 pt-1">
+        <button data-filter-status="" class="status-pill px-3 py-1 rounded-full text-xs font-medium bg-indigo-600 text-white">Усі</button>
+        <button data-filter-status="Здано" class="status-pill px-3 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-700 hover:bg-emerald-50 hover:text-emerald-700">Здано</button>
+        <button data-filter-status="Треба здати" class="status-pill px-3 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-700 hover:bg-amber-50 hover:text-amber-700">Треба здати</button>
+        <button data-filter-status="Заплановано" class="status-pill px-3 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-700 hover:bg-blue-50 hover:text-blue-700">Заплановано</button>
+        <button data-filter-status="Відсутня" class="status-pill px-3 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-700 hover:bg-rose-50 hover:text-rose-700">Відсутня</button>
+      </div>
+    </section>
+
+    <!-- Table View -->
+    <section id="tableView" class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+              <th class="py-3 px-4">Предмет</th>
+              <th class="py-3 px-4">Назва роботи</th>
+              <th class="py-3 px-4">Тип</th>
+              <th class="py-3 px-4">Статус</th>
+              <th class="py-3 px-4">Дедлайн</th>
+              <th class="py-3 px-4">Оцінка</th>
+              <th class="py-3 px-4">Примітки</th>
+              <th class="py-3 px-4 text-right">Дії</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+        </table>
+      </div>
+      <div id="emptyState" class="hidden py-12 text-center text-slate-500 text-sm">
+        Робіт за вибраними фільтрами не знайдено.
+      </div>
+    </section>
+
+    <!-- Kanban View -->
+    <section id="kanbanView" class="hidden grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4"></section>
+  </main>
+
+  <!-- Add / Edit Modal -->
+  <div id="itemModal" class="fixed inset-0 z-40 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="modalTitle" class="text-lg font-bold text-slate-900">Додати роботу</h3>
+        <button id="closeItemModal" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="itemForm" class="space-y-3">
+        <input type="hidden" id="fieldId" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Предмет *</label>
+            <input id="fieldSubject" type="text" required placeholder="Напр. ОПтАМ (C++)" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Тип роботи</label>
+            <select id="fieldType" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+              <option value="ЛР">ЛР</option>
+              <option value="ПР">ПР</option>
+              <option value="РГР">РГР</option>
+              <option value="Тест">Тест</option>
+              <option value="Курсова">Курсова</option>
+              <option value="Модуль">Модуль</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Назва роботи *</label>
+          <input id="fieldTitle" type="text" required placeholder="Напр. ЛР №5: Шаблони класів" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Статус</label>
+            <select id="fieldStatus" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+              <option value="Здано">Здано</option>
+              <option value="Треба здати">Треба здати</option>
+              <option value="Заплановано">Заплановано</option>
+              <option value="Відсутня">Відсутня</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Дедлайн</label>
+            <input id="fieldDeadline" type="date" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Оцінка</label>
+            <input id="fieldGrade" type="text" placeholder="- або 95" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Дата здачі</label>
+            <input id="fieldSubmittedDate" type="date" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Примітки</label>
+            <input id="fieldNotes" type="text" placeholder="Коментар..." class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="cancelItemModal" class="px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50">Скасувати</button>
+          <button type="submit" class="px-4 py-2 text-sm font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">Зберегти</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Sync & Export Modal -->
+  <div id="syncModal" class="fixed inset-0 z-40 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-xl w-full p-6 space-y-5 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold text-slate-900">Синхронізація з Google Таблицею та C++</h3>
+        <button id="closeSyncModal" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Google Sheets Live Sync -->
+      <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+        <h4 class="text-sm font-semibold text-slate-800 flex items-center gap-2">
+          <i data-lucide="sheet" class="w-4 h-4 text-emerald-600"></i>
+          Жива синхронізація з Google Таблицею (CSV URL)
+        </h4>
+        <p class="text-xs text-slate-600">
+          У Google Таблиці натисніть <strong>Файл → Поділитися → Опублікувати в інтернеті</strong>, оберіть аркуш «Моніторинг робіт» та формат <strong>CSV</strong>, і вставте посилання нижче.
+        </p>
+        <input id="sheetsCsvUrl" type="url" placeholder="https://docs.google.com/spreadsheets/d/.../pub?output=csv" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <label class="text-xs text-slate-600">Автооновлення:</label>
+            <select id="autoRefreshSelect" class="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white">
+              <option value="0">Вимкнено</option>
+              <option value="15">Кожні 15 сек</option>
+              <option value="30">Кожні 30 сек</option>
+              <option value="60">Кожні 60 сек</option>
+            </select>
+          </div>
+          <button id="syncNowBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Синхронізувати зараз
+          </button>
+        </div>
+      </div>
+
+      <!-- File Import / Export (C++ & Google Sheets compatible) -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="p-4 rounded-xl border border-slate-200 space-y-2">
+          <h4 class="text-sm font-semibold text-slate-800">Імпорт з файлу</h4>
+          <p class="text-xs text-slate-500">Завантажте <code>study_data.csv</code> або <code>study_data.json</code> з C++ програми чи Google Таблиці.</p>
+          <label class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 cursor-pointer">
+            <i data-lucide="upload" class="w-3.5 h-3.5"></i> Обрати CSV / JSON
+            <input id="importFileInput" type="file" accept=".csv,.json" class="hidden" />
+          </label>
+        </div>
+
+        <div class="p-4 rounded-xl border border-slate-200 space-y-2">
+          <h4 class="text-sm font-semibold text-slate-800">Експорт даних</h4>
+          <p class="text-xs text-slate-500">Збережіть для C++ монітора або імпорту в Google Таблицю.</p>
+          <div class="flex gap-2">
+            <button id="exportCsvBtn" class="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i> CSV
+            </button>
+            <button id="exportJsonBtn" class="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700">
+              <i data-lucide="file-json" class="w-3.5 h-3.5"></i> JSON
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+        <button id="resetSampleBtn" class="text-xs text-rose-600 hover:underline">Скинути до стартового прикладу</button>
+        <button id="doneSyncBtn" class="px-4 py-2 text-sm font-medium rounded-lg bg-slate-900 text-white hover:bg-slate-800">Закрити</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STATUS_LIST = ['Здано', 'Треба здати', 'Заплановано', 'Відсутня'];
+    const STATUS_STYLES = {
+      'Здано': { badge: 'bg-emerald-50 text-emerald-700 border-emerald-200', dot: 'bg-emerald-500', color: '#10b981' },
+      'Треба здати': { badge: 'bg-amber-50 text-amber-700 border-amber-200', dot: 'bg-amber-500', color: '#f59e0b' },
+      'Заплановано': { badge: 'bg-blue-50 text-blue-700 border-blue-200', dot: 'bg-blue-500', color: '#3b82f6' },
+      'Відсутня': { badge: 'bg-rose-50 text-rose-700 border-rose-200', dot: 'bg-rose-500', color: '#ef4444' }
+    };
+
+    const SAMPLE_DATA = [
+      { id: 1, subject: 'ОПтАМ (C++)', title: 'ЛР №4: Двозв\'язні списки', type: 'ЛР', status: 'Здано', deadline: '2026-12-10', submittedDate: '2026-12-09', grade: '95', notes: 'Захищено' },
+      { id: 2, subject: 'ОПтАМ (C++)', title: 'ПР №5: Спадкування та поліморфізм', type: 'ПР', status: 'Треба здати', deadline: '2026-12-18', submittedDate: '-', grade: '-', notes: 'Дописати тести' },
+      { id: 3, subject: 'Бази даних', title: 'ПР №6: Нормалізація (3НФ)', type: 'ПР', status: 'Здано', deadline: '2026-12-11', submittedDate: '2026-12-11', grade: '90', notes: 'Перевірено' },
+      { id: 4, subject: 'Бази даних', title: 'ЛР №6: SQL-запити та тригери', type: 'ЛР', status: 'Заплановано', deadline: '2026-12-22', submittedDate: '-', grade: '-', notes: 'За розкладом' },
+      { id: 5, subject: 'Чисельні методи', title: 'ЛР №3: Метод Ньютона', type: 'ЛР', status: 'Відсутня', deadline: '2026-12-05', submittedDate: '-', grade: '-', notes: 'Потрібно наздогнати' },
+      { id: 6, subject: 'Математичний аналіз', title: 'РГР: Інтеграли', type: 'РГР', status: 'Треба здати', deadline: '2026-12-17', submittedDate: '-', grade: '-', notes: 'Оформити графіки' },
+      { id: 7, subject: 'Дискретна математика', title: 'Тест: Теорія графів', type: 'Тест', status: 'Заплановано', deadline: '2026-12-24', submittedDate: '-', grade: '-', notes: 'Підготувати конспект' },
+      { id: 8, subject: 'Англійська мова', title: 'Презентація IT-проєкту', type: 'ПР', status: 'Здано', deadline: '2026-12-08', submittedDate: '2026-12-08', grade: '100', notes: 'Виступ на парі' }
+    ];
+
+    let items = [];
+    let currentView = 'table';
+    let chartMode = 'doughnut';
+    let filterStatus = '';
+    let filterSubject = '';
+    let searchQuery = '';
+    let chartInstance = null;
+    let autoRefreshTimer = null;
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem('study_monitor_items_v1');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            items = parsed;
+            return;
+          }
+        }
+      } catch (e) {}
+      items = JSON.parse(JSON.stringify(SAMPLE_DATA));
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem('study_monitor_items_v1', JSON.stringify(items));
+      } catch (e) {}
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const colors = type === 'error'
+        ? 'bg-rose-600 text-white'
+        : type === 'success'
+        ? 'bg-emerald-600 text-white'
+        : 'bg-slate-900 text-white';
+      el.className = `${colors} px-4 py-2.5 rounded-xl shadow-lg text-xs font-medium transition-opacity duration-300`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 3200);
+    }
+
+    function getFilteredItems() {
+      return items.filter(item => {
+        if (filterStatus && item.status !== filterStatus) return false;
+        if (filterSubject && item.subject !== filterSubject) return false;
+        if (searchQuery) {
+          const q = searchQuery.toLowerCase();
+          const hay = `${item.subject} ${item.title} ${item.notes} ${item.type}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderKPIs() {
+      const counts = { 'Здано': 0, 'Треба здати': 0, 'Заплановано': 0, 'Відсутня': 0 };
+      items.forEach(i => { if (counts[i.status] !== undefined) counts[i.status]++; });
+      const total = items.length;
+      const pct = total > 0 ? Math.round((counts['Здано'] / total) * 100) : 0;
+
+      document.getElementById('kpiSubmitted').textContent = counts['Здано'];
+      document.getElementById('kpiToSubmit').textContent = counts['Треба здати'];
+      document.getElementById('kpiPlanned').textContent = counts['Заплановано'];
+      document.getElementById('kpiMissing').textContent = counts['Відсутня'];
+      document.getElementById('kpiProgressPct').textContent = `${pct}%`;
+      document.getElementById('kpiProgressBar').style.width = `${pct}%`;
+      document.getElementById('kpiTotalLabel').textContent = `Всього робіт: ${total}`;
+    }
+
+    function renderSubjects() {
+      const map = new Map();
+      items.forEach(i => {
+        if (!map.has(i.subject)) {
+          map.set(i.subject, { 'Здано': 0, 'Треба здати': 0, 'Заплановано': 0, 'Відсутня': 0, total: 0 });
+        }
+        const st = map.get(i.subject);
+        if (st[i.status] !== undefined) st[i.status]++;
+        st.total++;
+      });
+
+      const select = document.getElementById('subjectFilter');
+      const prevVal = filterSubject;
+      select.innerHTML = '<option value="">Усі предмети</option>';
+      Array.from(map.keys()).sort().forEach(subj => {
+        const opt = document.createElement('option');
+        opt.value = subj;
+        opt.textContent = subj;
+        if (subj === prevVal) opt.selected = true;
+        select.appendChild(opt);
+      });
+
+      const grid = document.getElementById('subjectSummaryGrid');
+      grid.innerHTML = '';
+      map.forEach((st, subj) => {
+        const pct = st.total > 0 ? Math.round((st['Здано'] / st.total) * 100) : 0;
+        const active = filterSubject === subj;
+        const card = document.createElement('button');
+        card.className = `text-left p-3 rounded-xl border transition ${active ? 'border-indigo-500 bg-indigo-50/40' : 'border-slate-200 hover:border-indigo-300 bg-white'}`;
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-sm font-semibold text-slate-800 truncate">${escapeHtml(subj)}</span>
+            <span class="text-xs font-bold text-indigo-600">${pct}%</span>
+          </div>
+          <div class="mt-2 w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
+            <div class="bg-emerald-500 h-1.5 rounded-full" style="width: ${pct}%"></div>
+          </div>
+          <div class="mt-2 flex flex-wrap gap-2 text-[11px] text-slate-600">
+            <span class="text-emerald-700">Здано: <b>${st['Здано']}</b></span>
+            <span class="text-amber-700">Треба: <b>${st['Треба здати']}</b></span>
+            <span class="text-blue-700">План: <b>${st['Заплановано']}</b></span>
+            <span class="text-rose-700">Відс.: <b>${st['Відсутня']}</b></span>
+          </div>
+        `;
+        card.addEventListener('click', () => {
+          filterSubject = filterSubject === subj ? '' : subj;
+          renderAll();
+        });
+        grid.appendChild(card);
+      });
+
+      const clearBtn = document.getElementById('clearSubjectFilterBtn');
+      clearBtn.classList.toggle('hidden', !filterSubject);
+    }
+
+    function renderChart() {
+      const ctx = document.getElementById('statusChart').getContext('2d');
+      if (chartInstance) chartInstance.destroy();
+
+      if (chartMode === 'doughnut') {
+        const counts = STATUS_LIST.map(st => items.filter(i => i.status === st).length);
+        chartInstance = new Chart(ctx, {
+          type: 'doughnut',
+          data: {
+            labels: STATUS_LIST,
+            datasets: [{
+              data: counts,
+              backgroundColor: STATUS_LIST.map(st => STATUS_STYLES[st].color),
+              borderWidth: 2,
+              borderColor: '#ffffff'
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }
+            },
+            cutout: '62%'
+          }
+        });
+      } else {
+        const subjects = Array.from(new Set(items.map(i => i.subject)));
+        chartInstance = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels: subjects.map(s => s.length > 14 ? s.slice(0, 12) + '…' : s),
+            datasets: STATUS_LIST.map(st => ({
+              label: st,
+              data: subjects.map(subj => items.filter(i => i.subject === subj && i.status === st).length),
+              backgroundColor: STATUS_STYLES[st].color,
+              borderRadius: 4
+            }))
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              x: { stacked: true, ticks: { font: { size: 10 } } },
+              y: { stacked: true, beginAtZero: true, ticks: { stepSize: 1 } }
+            },
+            plugins: {
+              legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } }
+            }
+          }
+        });
+      }
+    }
+
+    function renderTable(filtered) {
+      const tbody = document.getElementById('tableBody');
+      const empty = document.getElementById('emptyState');
+      tbody.innerHTML = '';
+
+      if (filtered.length === 0) {
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      filtered.forEach(item => {
+        const stStyle = STATUS_STYLES[item.status] || STATUS_STYLES['Заплановано'];
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50/80 transition';
+        tr.innerHTML = `
+          <td class="py-3 px-4 font-medium text-slate-800 whitespace-nowrap">${escapeHtml(item.subject)}</td>
+          <td class="py-3 px-4 text-slate-700">${escapeHtml(item.title)}</td>
+          <td class="py-3 px-4"><span class="px-2 py-0.5 text-xs font-medium rounded-md bg-slate-100 text-slate-700">${escapeHtml(item.type || '-')}</span></td>
+          <td class="py-3 px-4">
+            <select data-id="${item.id}" class="quick-status px-2.5 py-1 text-xs font-medium rounded-full border ${stStyle.badge} focus:outline-none cursor-pointer">
+              ${STATUS_LIST.map(s => `<option value="${s}" ${s === item.status ? 'selected' : ''}>${s}</option>`).join('')}
+            </select>
+          </td>
+          <td class="py-3 px-4 text-xs text-slate-600 whitespace-nowrap">${escapeHtml(item.deadline || '-')}</td>
+          <td class="py-3 px-4 text-xs font-semibold text-slate-800">${escapeHtml(item.grade || '-')}</td>
+          <td class="py-3 px-4 text-xs text-slate-500 max-w-[180px] truncate" title="${escapeHtml(item.notes || '')}">${escapeHtml(item.notes || '-')}</td>
+          <td class="py-3 px-4 text-right whitespace-nowrap">
+            <button data-edit="${item.id}" class="p-1.5 text-slate-400 hover:text-indigo-600 rounded-lg hover:bg-indigo-50" title="Редагувати">
+              <i data-lucide="pencil" class="w-4 h-4"></i>
+            </button>
+            <button data-delete="${item.id}" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50" title="Видалити">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderKanban(filtered) {
+      const container = document.getElementById('kanbanView');
+      container.innerHTML = '';
+
+      STATUS_LIST.forEach(status => {
+        const colItems = filtered.filter(i => i.status === status);
+        const stStyle = STATUS_STYLES[status];
+        const col = document.createElement('div');
+        col.className = 'bg-white rounded-xl border border-slate-200 p-3 flex flex-col gap-3 min-h-[300px]';
+        col.innerHTML = `
+          <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full ${stStyle.dot}"></span>
+              <h3 class="text-sm font-semibold text-slate-800">${status}</h3>
+            </div>
+            <span class="px-2 py-0.5 text-xs font-semibold rounded-full bg-slate-100 text-slate-600">${colItems.length}</span>
+          </div>
+          <div class="space-y-2.5 flex-1">
+            ${colItems.length === 0 ? '<p class="text-xs text-slate-400 text-center py-6">Немає робіт</p>' : colItems.map(item => `
+              <div class="p-3 rounded-lg border border-slate-200 bg-slate-50/50 hover:bg-white hover:shadow-xs transition space-y-2">
+                <div class="flex items-start justify-between gap-2">
+                  <span class="text-[11px] font-semibold text-indigo-600 uppercase">${escapeHtml(item.subject)}</span>
+                  <span class="text-[11px] px-1.5 py-0.5 rounded bg-slate-200/70 text-slate-700">${escapeHtml(item.type)}</span>
+                </div>
+                <p class="text-sm font-medium text-slate-800 leading-snug">${escapeHtml(item.title)}</p>
+                <div class="flex items-center justify-between text-xs text-slate-500 pt-1">
+                  <span>Дедлайн: ${escapeHtml(item.deadline || '-')}</span>
+                  <span class="font-semibold text-slate-700">${item.grade && item.grade !== '-' ? 'Оцінка: ' + escapeHtml(item.grade) : ''}</span>
+                </div>
+                <div class="flex items-center justify-between pt-1 border-t border-slate-100">
+                  <select data-id="${item.id}" class="quick-status text-[11px] px-2 py-1 rounded border border-slate-200 bg-white">
+                    ${STATUS_LIST.map(s => `<option value="${s}" ${s === item.status ? 'selected' : ''}>${s}</option>`).join('')}
+                  </select>
+                  <div class="flex gap-1">
+                    <button data-edit="${item.id}" class="p-1 text-slate-400 hover:text-indigo-600"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                    <button data-delete="${item.id}" class="p-1 text-slate-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                  </div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+        container.appendChild(col);
+      });
+    }
+
+    function attachRowEvents() {
+      document.querySelectorAll('.quick-status').forEach(sel => {
+        sel.addEventListener('change', (e) => {
+          const id = Number(e.target.dataset.id);
+          const item = items.find(i => i.id === id);
+          if (item) {
+            item.status = e.target.value;
+            if (item.status === 'Здано' && (!item.submittedDate || item.submittedDate === '-')) {
+              item.submittedDate = new Date().toISOString().slice(0, 10);
+            }
+            saveState();
+            renderAll();
+            showToast(`Статус оновлено: ${item.status}`, 'success');
+          }
+        });
+      });
+
+      document.querySelectorAll('[data-edit]').forEach(btn => {
+        btn.addEventListener('click', () => openModalForEdit(Number(btn.dataset.edit)));
+      });
+
+      document.querySelectorAll('[data-delete]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = Number(btn.dataset.delete);
+          items = items.filter(i => i.id !== id);
+          saveState();
+          renderAll();
+          showToast('Запис видалено');
+        });
+      });
+    }
+
+    function renderAll() {
+      const filtered = getFilteredItems();
+      renderKPIs();
+      renderSubjects();
+      renderChart();
+      if (currentView === 'table') {
+        document.getElementById('tableView').classList.remove('hidden');
+        document.getElementById('kanbanView').classList.add('hidden');
+        renderTable(filtered);
+      } else {
+        document.getElementById('tableView').classList.add('hidden');
+        document.getElementById('kanbanView').classList.remove('hidden');
+        renderKanban(filtered);
+      }
+      attachRowEvents();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function openModalForAdd() {
+      document.getElementById('modalTitle').textContent = 'Додати роботу';
+      document.getElementById('fieldId').value = '';
+      document.getElementById('fieldSubject').value = filterSubject || '';
+      document.getElementById('fieldType').value = 'ЛР';
+      document.getElementById('fieldTitle').value = '';
+      document.getElementById('fieldStatus').value = 'Треба здати';
+      document.getElementById('fieldDeadline').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('fieldGrade').value = '';
+      document.getElementById('fieldSubmittedDate').value = '';
+      document.getElementById('fieldNotes').value = '';
+      document.getElementById('itemModal').classList.remove('hidden');
+    }
+
+    function openModalForEdit(id) {
+      const item = items.find(i => i.id === id);
+      if (!item) return;
+      document.getElementById('modalTitle').textContent = 'Редагувати роботу';
+      document.getElementById('fieldId').value = item.id;
+      document.getElementById('fieldSubject').value = item.subject;
+      document.getElementById('fieldType').value = item.type || 'ЛР';
+      document.getElementById('fieldTitle').value = item.title;
+      document.getElementById('fieldStatus').value = item.status;
+      document.getElementById('fieldDeadline').value = item.deadline !== '-' ? item.deadline : '';
+      document.getElementById('fieldGrade').value = item.grade !== '-' ? item.grade : '';
+      document.getElementById('fieldSubmittedDate').value = item.submittedDate !== '-' ? item.submittedDate : '';
+      document.getElementById('fieldNotes').value = item.notes || '';
+      document.getElementById('itemModal').classList.remove('hidden');
+    }
+
+    // CSV Parser & Serializer (compatible with Google Sheets & C++)
+    function parseCsvText(text) {
+      const clean = text.replace(/^\uFEFF/, '');
+      const rows = [];
+      let row = [];
+      let field = '';
+      let inQuotes = false;
+      for (let i = 0; i < clean.length; i++) {
+        const c = clean[i];
+        if (c === '"') {
+          if (inQuotes && clean[i + 1] === '"') { field += '"'; i++; }
+          else inQuotes = !inQuotes;
+        } else if (c === ',' && !inQuotes) {
+          row.push(field); field = '';
+        } else if ((c === '\n' || c === '\r') && !inQuotes) {
+          if (c === '\r' && clean[i + 1] === '\n') i++;
+          row.push(field); field = '';
+          if (row.some(cell => cell.trim() !== '')) rows.push(row);
+          row = [];
+        } else {
+          field += c;
+        }
+      }
+      if (field !== '' || row.length > 0) {
+        row.push(field);
+        if (row.some(cell => cell.trim() !== '')) rows.push(row);
+      }
+
+      const parsed = [];
+      rows.forEach((cols, idx) => {
+        if (idx === 0 && (cols[0] === 'ID' || cols[0] === 'id' || cols[1] === 'Предмет')) return;
+        if (cols.length < 3) return;
+        const status = STATUS_LIST.includes(cols[4]?.trim()) ? cols[4].trim() : 'Заплановано';
+        parsed.push({
+          id: Number(cols[0]) || (parsed.length + 1),
+          subject: (cols[1] || '').trim(),
+          title: (cols[2] || '').trim(),
+          type: (cols[3] || 'ЛР').trim(),
+          status,
+          deadline: (cols[5] || '-').trim(),
+          submittedDate: (cols[6] || '-').trim(),
+          grade: (cols[7] || '-').trim(),
+          notes: (cols[8] || '').trim()
+        });
+      });
+      return parsed;
+    }
+
+    function csvEscape(val) {
+      const s = String(val ?? '');
+      if (/[",\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+      return s;
+    }
+
+    function downloadFile(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    async function syncFromGoogleSheetsUrl(url) {
+      if (!url) {
+        showToast('Вставте посилання на опублікований CSV з Google Таблиці', 'error');
+        return;
+      }
+      try {
+        const sep = url.includes('?') ? '&' : '?';
+        const res = await fetch(`${url}${sep}_ts=${Date.now()}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const text = await res.text();
+        const parsed = parseCsvText(text);
+        if (parsed.length === 0) throw new Error('Не знайдено рядків');
+        items = parsed;
+        saveState();
+        renderAll();
+        document.getElementById('liveStatusText').textContent = `Синхронізовано з Google Таблицею о ${new Date().toLocaleTimeString('uk-UA')}`;
+        showToast(`Завантажено ${parsed.length} робіт з Google Таблиці`, 'success');
+      } catch (err) {
+        showToast(`Не вдалося завантажити: ${err.message}`, 'error');
+      }
+    }
+
+    // Event Listeners
+    document.getElementById('openAddBtn').addEventListener('click', openModalForAdd);
+    document.getElementById('closeItemModal').addEventListener('click', () => document.getElementById('itemModal').classList.add('hidden'));
+    document.getElementById('cancelItemModal').addEventListener('click', () => document.getElementById('itemModal').classList.add('hidden'));
+
+    document.getElementById('itemForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const idVal = document.getElementById('fieldId').value;
+      const obj = {
+        id: idVal ? Number(idVal) : (items.reduce((m, i) => Math.max(m, i.id), 0) + 1),
+        subject: document.getElementById('fieldSubject').value.trim(),
+        type: document.getElementById('fieldType').value,
+        title: document.getElementById('fieldTitle').value.trim(),
+        status: document.getElementById('fieldStatus').value,
+        deadline: document.getElementById('fieldDeadline').value || '-',
+        grade: document.getElementById('fieldGrade').value.trim() || '-',
+        submittedDate: document.getElementById('fieldSubmittedDate').value || '-',
+        notes: document.getElementById('fieldNotes').value.trim()
+      };
+      if (idVal) {
+        const idx = items.findIndex(i => i.id === Number(idVal));
+        if (idx !== -1) items[idx] = obj;
+        showToast('Роботу оновлено', 'success');
+      } else {
+        items.push(obj);
+        showToast('Роботу додано', 'success');
+      }
+      saveState();
+      document.getElementById('itemModal').classList.add('hidden');
+      renderAll();
+    });
+
+    document.getElementById('searchInput').addEventListener('input', (e) => {
+      searchQuery = e.target.value;
+      renderAll();
+    });
+
+    document.getElementById('subjectFilter').addEventListener('change', (e) => {
+      filterSubject = e.target.value;
+      renderAll();
+    });
+
+    document.getElementById('clearSubjectFilterBtn').addEventListener('click', () => {
+      filterSubject = '';
+      renderAll();
+    });
+
+    function setStatusFilter(st) {
+      filterStatus = st;
+      document.querySelectorAll('.status-pill').forEach(btn => {
+        const active = btn.dataset.filterStatus === st;
+        btn.className = active
+          ? 'status-pill px-3 py-1 rounded-full text-xs font-medium bg-indigo-600 text-white'
+          : 'status-pill px-3 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200';
+      });
+      renderAll();
+    }
+
+    document.querySelectorAll('.status-pill').forEach(btn => {
+      btn.addEventListener('click', () => setStatusFilter(btn.dataset.filterStatus));
+    });
+
+    document.querySelectorAll('.kpi-card').forEach(card => {
+      card.addEventListener('click', () => {
+        const st = card.dataset.statusCard;
+        setStatusFilter(filterStatus === st ? '' : st);
+      });
+    });
+
+    document.getElementById('viewTableBtn').addEventListener('click', () => {
+      currentView = 'table';
+      document.getElementById('viewTableBtn').className = 'inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-white text-slate-900 shadow-sm';
+      document.getElementById('viewKanbanBtn').className = 'inline-flex items-center gap-1 px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-900';
+      renderAll();
+    });
+
+    document.getElementById('viewKanbanBtn').addEventListener('click', () => {
+      currentView = 'kanban';
+      document.getElementById('viewKanbanBtn').className = 'inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-white text-slate-900 shadow-sm';
+      document.getElementById('viewTableBtn').className = 'inline-flex items-center gap-1 px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-900';
+      renderAll();
+    });
+
+    document.getElementById('chartModeDoughnut').addEventListener('click', () => {
+      chartMode = 'doughnut';
+      document.getElementById('chartModeDoughnut').className = 'px-2.5 py-1 rounded-md bg-white text-slate-800 font-medium shadow-sm';
+      document.getElementById('chartModeBar').className = 'px-2.5 py-1 rounded-md text-slate-600 font-medium';
+      renderChart();
+    });
+
+    document.getElementById('chartModeBar').addEventListener('click', () => {
+      chartMode = 'bar';
+      document.getElementById('chartModeBar').className = 'px-2.5 py-1 rounded-md bg-white text-slate-800 font-medium shadow-sm';
+      document.getElementById('chartModeDoughnut').className = 'px-2.5 py-1 rounded-md text-slate-600 font-medium';
+      renderChart();
+    });
+
+    // Sync Modal
+    document.getElementById('openSyncBtn').addEventListener('click', () => document.getElementById('syncModal').classList.remove('hidden'));
+    document.getElementById('closeSyncModal').addEventListener('click', () => document.getElementById('syncModal').classList.add('hidden'));
+    document.getElementById('doneSyncBtn').addEventListener('click', () => document.getElementById('syncModal').classList.add('hidden'));
+
+    document.getElementById('syncNowBtn').addEventListener('click', () => {
+      const url = document.getElementById('sheetsCsvUrl').value.trim();
+      try { localStorage.setItem('study_monitor_csv_url', url); } catch (e) {}
+      syncFromGoogleSheetsUrl(url);
+    });
+
+    document.getElementById('autoRefreshSelect').addEventListener('change', (e) => {
+      if (autoRefreshTimer) clearInterval(autoRefreshTimer);
+      autoRefreshTimer = null;
+      const sec = Number(e.target.value);
+      if (sec > 0) {
+        const url = document.getElementById('sheetsCsvUrl').value.trim();
+        if (!url) {
+          showToast('Спочатку вкажіть CSV URL Google Таблиці', 'error');
+          e.target.value = '0';
+          return;
+        }
+        autoRefreshTimer = setInterval(() => syncFromGoogleSheetsUrl(url), sec * 1000);
+        showToast(`Автооновлення кожні ${sec} сек увімкнено`, 'success');
+      }
+    });
+
+    document.getElementById('importFileInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const text = ev.target.result;
+          let imported = [];
+          if (file.name.endsWith('.json')) {
+            const data = JSON.parse(text);
+            if (Array.isArray(data)) imported = data;
+          } else {
+            imported = parseCsvText(text);
+          }
+          if (imported.length === 0) throw new Error('Файл порожній або має невірний формат');
+          items = imported;
+          saveState();
+          renderAll();
+          document.getElementById('syncModal').classList.add('hidden');
+          showToast(`Імпортовано ${imported.length} робіт`, 'success');
+        } catch (err) {
+          showToast(`Помилка імпорту: ${err.message}`, 'error');
+        }
+      };
+      reader.readAsText(file, 'UTF-8');
+      e.target.value = '';
+    });
+
+    document.getElementById('exportCsvBtn').addEventListener('click', () => {
+      const header = 'ID,Предмет,Назва роботи,Тип,Статус,Дедлайн,Дата здачі,Оцінка,Примітки\n';
+      const body = items.map(i => [
+        i.id, i.subject, i.title, i.type, i.status, i.deadline, i.submittedDate, i.grade, i.notes
+      ].map(csvEscape).join(',')).join('\n');
+      downloadFile('study_data.csv', '\uFEFF' + header + body, 'text/csv;charset=utf-8;');
+      showToast('Файл study_data.csv завантажено', 'success');
+    });
+
+    document.getElementById('exportJsonBtn').addEventListener('click', () => {
+      downloadFile('study_data.json', JSON.stringify(items, null, 2), 'application/json;charset=utf-8;');
+      showToast('Файл study_data.json завантажено', 'success');
+    });
+
+    document.getElementById('resetSampleBtn').addEventListener('click', () => {
+      items = JSON.parse(JSON.stringify(SAMPLE_DATA));
+      saveState();
+      renderAll();
+      showToast('Відновлено стартовий список робіт');
+    });
+
+    // Init
+    loadState();
+    try {
+      const savedUrl = localStorage.getItem('study_monitor_csv_url');
+      if (savedUrl) document.getElementById('sheetsCsvUrl').value = savedUrl;
+    } catch (e) {}
+    renderAll();
+  </script>
+</body>
+</html>
